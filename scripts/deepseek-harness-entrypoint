@@ -33,18 +33,26 @@ install_browser_plugins() {
   profile_modules="${DSH_HOME}/profiles/web/node_modules"
   dsh_modules=/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules
 
-  install_profile_package_link \
-    "${profile_modules}/@runzhliu/dsh-browser-desktop" \
-    /opt/deepseek-harness/plugins/dsh-browser-desktop \
-    'browser desktop plugin'
-  install_profile_package_link \
-    "${profile_modules}/@deepseek-ai/dsh-browser-use" \
-    "${dsh_modules}/@deepseek-ai/dsh-browser-use" \
-    'official Browser Use service'
-  install_profile_package_link \
-    "${profile_modules}/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp" \
-    "${dsh_modules}/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp" \
-    'official Playwright Browser Use provider'
+  # Link only when the source exists, so a variant without a package never
+  # leaves a dangling symlink in the profile. The packaged image is unchanged.
+  if [ -e /opt/deepseek-harness/plugins/dsh-browser-desktop ]; then
+    install_profile_package_link \
+      "${profile_modules}/@runzhliu/dsh-browser-desktop" \
+      /opt/deepseek-harness/plugins/dsh-browser-desktop \
+      'browser desktop plugin'
+  fi
+  if [ -e "${dsh_modules}/@deepseek-ai/dsh-browser-use" ]; then
+    install_profile_package_link \
+      "${profile_modules}/@deepseek-ai/dsh-browser-use" \
+      "${dsh_modules}/@deepseek-ai/dsh-browser-use" \
+      'official Browser Use service'
+  fi
+  if [ -e "${dsh_modules}/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp" ]; then
+    install_profile_package_link \
+      "${profile_modules}/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp" \
+      "${dsh_modules}/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp" \
+      'official Playwright Browser Use provider'
+  fi
 }
 
 stop_children() {
