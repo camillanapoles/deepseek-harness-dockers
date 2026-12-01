@@ -49,10 +49,24 @@ O anexo estava majoritariamente certo na análise de risco, mas tinha afirmaçõ
 | F1 | Contraprova do contexto de build (A1 retirado) | nenhum | **não executada**: exige imagem construída. Pendência: confirmar se `xdg-user-dirs` existe na imagem. |
 | F2 | Guardas `[ -e ]` nos três `install_profile_package_link` | `9f420c4` | **concluída** (validação estática e teste isolado) |
 | F3 | `SA_INSTANCE`, `superagent-logs`/`-ps`, `DSH_PROJECT`, validação de nome | `117361b` + `098a3d2` | **concluída** (G10, G11 passaram) |
-| F4 | Runbook pt-BR, comentário no `.env.example`, link no `README.en.md` | `c52b4c1` | **escrita como rascunho**. B4 e a maioria dos comandos seguem **não executados**. |
+| F4 | Runbook pt-BR, comentário no `.env.example`, link no `README.en.md` | `c52b4c1` + revisão final | **escrita como rascunho**. B4 e a maioria dos comandos seguem **não executados**. |
 | F5 | Smoke manual de duas instâncias (`make multi-smoke`) | `b78e13d` | **escrito**; só o modo `DRY_RUN` foi testado. Execução real **não executada**. Fora de `verify` e do CI. |
 
 ---
+
+## 3.1 Divergências em relação ao anexo `(2)` (revisão final)
+
+Conferência item a item contra §17–§21 do anexo. O que não está listado abaixo foi entregue como descrito.
+
+| Item do anexo | Situação | Motivo |
+|---|---|---|
+| A3 (defaults de `DISPLAY`/`XDG_RUNTIME_DIR`) | **Não aplicado**, como previsto em §21 | `Dockerfile:327-328` já define os dois valores (no-op comprovado) |
+| A6 (comentário `dsh-projects/` no `.env.example`) | **Entregue na revisão final** | Havia faltado; agora o comentário cita a convenção de pasta-mãe |
+| A5, plugins: flags `--ignore-scripts --config.auto-install-peers=false` | **Desviado**: só `--ignore-scripts` | A flag `auto-install-peers` não aparece no repo nem no pacote oficial; não consegui verificá-la |
+| A5, capítulo de plugins: `DSH_HOME` e `npm_config_store_dir` | **Entregue** | `DSH_HOME` em `Dockerfile:321`; o store é a hipótese de risco com `read_only`, ainda não testada |
+| A5, troubleshooting: "healthy falso-positivo" e "preso após reboot" | **Entregue** | Ambos marcados como [código] ou [validar], conforme a fonte |
+| A5, "cinco capítulos" | **Desviado**: o runbook tem 7 seções | Pré-requisitos e diferenças para o fork são seções extras; o núcleo continua nos cinco capítulos |
+| B4 (seletor abre em `/workspace` *e em subpastas*) | **Pendente** | Só a parte de código foi verificada; a navegação em subpastas exige runtime |
 
 ## 4. Problemas encontrados e corrigidos durante a implementação
 

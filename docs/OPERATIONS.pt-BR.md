@@ -152,7 +152,7 @@ Regras:
 
 A imagem roda com `read_only: true`. Gravações válidas vão para o volume `dsh-home` (em `/home/node/.dsh`) ou para `/workspace`. `/tmp` é `tmpfs`, e some a cada recriação.
 
-O comando de plugin é `dsh plugin --profile web <argumentos do pnpm>`. **[código]** Ele repassa os argumentos ao `pnpm` dentro do diretório do perfil, e `--profile` é obrigatório.
+**[código]** O `Dockerfile` define `DSH_HOME=/home/node/.dsh`. O comando de plugin é `dsh plugin --profile web <argumentos do pnpm>`. **[código]** Ele repassa os argumentos ao `pnpm` dentro do diretório do perfil, e `--profile` é obrigatório.
 
 ### 4.1 Instalar a partir de um commit fixo do Git
 
@@ -251,6 +251,8 @@ Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
 | `401` ao abrir `http://127.0.0.1:3080/` | Falta `?token=` | Abra a URL completa com o `token` do log `dsh web:`. **[código]** |
 | `port is already allocated` | Outra instância usa a porta (comportamento do Docker) | Escolha `DSH_PORT` e `DSH_DESKTOP_PORT` livres. |
 | Container `unhealthy` | O healthcheck do `compose.yaml` exige `3080` (401), `6080/vnc.html` e `9222/json/version` | Confira `docker compose logs`. **[código]** para o healthcheck; a causa específica só se confirma em runtime. |
+| `healthy`, mas o agente falha | **[código]** O healthcheck só testa três endpoints HTTP. Não prova que um plugin carregou nem que o workspace é gravável. | Use `dsh plugin --profile web list` e teste uma escrita em `/workspace`. |
+| Container não sobe após reboot | **[código]** `restart: unless-stopped` não reinicia um container que você parou à mão. | `docker compose up -d`. **[validar]** o comportamento após reboot real. |
 | `permission denied` em `/workspace` | A pasta do host não é do UID 1000 | Ajuste o dono da pasta. **Não use `chmod 777`.** |
 | Criação do workspace padrão falha no primeiro uso | A imagem não instala `xdg-user-dirs`, e o DSH pergunta `xdg-user-dir DOCUMENTS` para propor a pasta padrão | **[validar]** Selecione uma pasta pelo seletor, ou defina `DSH_WORKSPACE`. |
 | Plugin some depois de reiniciar | Store do pnpm fora do volume | Seção 4.3. |
@@ -264,6 +266,10 @@ docker compose logs --tail=200 deepseek-harness
 
 ---
 
-## 7. O que não se aplica aqui
+## 7. Diferenças em relação ao fork Android (Termux)
 
-Comandos de outros ambientes não funcionam nesta trilha: `chroot-distro`, `$PREFIX`, `su -c`, caminhos `/data/data/...`, `cdocker` e `u0_aNNN`. Os padrões deste guia (multi-projeto, instâncias, plugins, backup) valem para qualquer host com Docker; os comandos são os da trilha Docker.
+Este repositório é a trilha **Docker / Pop!_OS**. O fork [`camillanapoles/deepseek-harness-docker`](https://github.com/camillanapoles/deepseek-harness-docker) (sem `s`) é a trilha Android/Termux, com `cdocker`, SSH no loopback e build ARM64 slim. Não misture os dois:
+
+- Comandos do fork que não existem aqui: `cdocker`, `cdocker-compose`, `cdocker-*`, `chroot-distro`, `$PREFIX`, `su -c`, caminhos `/data/data/...`, `u0_aNNN`.
+- Os padrões deste guia (multi-projeto, instâncias, plugins, backup) valem para qualquer host com Docker; os comandos são os desta trilha.
+- O Super Agent daqui é local (`superagent-*`). **[código]** O `Dockerfile` instala só `openssh-client`, sem servidor `sshd`; o acesso é pela Web UI na porta publicada.
