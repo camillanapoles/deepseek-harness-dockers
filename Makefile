@@ -30,7 +30,7 @@ project_name = $(if $(shell printf '%s' '$(subst ','\'',$(value $(1)))' | grep -
 DSH_PROJECT_FLAG = $(if $(DSH_PROJECT), -p $(call project_name,DSH_PROJECT))
 SA_COMPOSE = docker compose -p $(call project_name,SA_INSTANCE) -f compose.yaml -f compose.superagent.yaml
 
-.PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke market-smoke inspect ghcr-inspect market-inspect
+.PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke multi-smoke market-smoke inspect ghcr-inspect market-inspect
 
 help:
 	@echo "superagent-build Build the optional Super Agent prototype image (includes market)"
@@ -51,6 +51,7 @@ help:
 	@echo "market-build     Build the optional community-market image"
 	@echo "market-push      Build and push its versioned multi-platform image"
 	@echo "up/down/logs     Manage the Compose service (DSH_PROJECT=name for a second instance)"
+	@echo "multi-smoke         Manual: start two base instances, verify isolation, remove only them (needs Docker, not in verify)"
 	@echo "lan-up/down/logs Manage the opt-in HTTPS LAN gateway (LAN_ENV_FILE=.env.lan)"
 	@echo "lan-smoke        Test the authenticated TLS LAN gateway end to end"
 	@echo "podman-up/down   Manage the rootless Podman Compose deployment"
@@ -210,6 +211,9 @@ upstream-check:
 
 smoke:
 	./scripts/smoke.sh $(IMAGE):$(IMAGE_VERSION) $(DSH_VERSION) $(PNPM_VERSION)
+
+multi-smoke:
+	bash scripts/multi-instance-smoke.sh
 
 lan-smoke:
 	CADDY_IMAGE=$(CADDY_IMAGE) ./scripts/lan-smoke.sh $(IMAGE) $(IMAGE_VERSION)
