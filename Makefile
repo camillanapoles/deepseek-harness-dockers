@@ -20,13 +20,23 @@ PODMAN ?= podman
 PODMAN_COMPOSE ?= podman-compose
 LAN_ENV_FILE ?= .env.lan
 PLATFORMS ?= linux/amd64,linux/arm64
+# Optional Compose project names select additional instances (see docs/OPERATIONS.pt-BR.md).
+# Empty DSH_PROJECT keeps the default project. Names: lowercase letters, digits, '-' and '_',
+# starting with a letter or digit. An invalid name stops make before any command is generated.
+# The raw value is single-quoted for the shell (every ' becomes '\'') and never re-expanded by make.
+DSH_PROJECT ?=
+SA_INSTANCE ?= dsh-superagent
+project_name = $(if $(shell printf '%s' '$(subst ','\'',$(value $(1)))' | grep -Eq '^[a-z0-9][a-z0-9_-]*$$' && echo ok),$(value $(1)),$(error invalid Compose project name in $(1)='$(value $(1))': use lowercase letters, digits, '-' or '_', starting with a letter or digit))
+DSH_PROJECT_FLAG = $(if $(value DSH_PROJECT), -p $(call project_name,DSH_PROJECT))
+SA_COMPOSE = docker compose -p $(call project_name,SA_INSTANCE) -f compose.yaml -f compose.superagent.yaml
 
-.PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke market-smoke inspect ghcr-inspect market-inspect
+.PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke multi-smoke market-smoke inspect ghcr-inspect market-inspect
 
 help:
 	@echo "superagent-build Build the optional Super Agent prototype image (includes market)"
 	@echo "superagent-smoke Verify setup defaults, authentication and persistence"
-	@echo "superagent-up    Start its dedicated Compose project and volumes"
+	@echo "superagent-up    Start its dedicated Compose project and volumes (SA_INSTANCE=name for another)"
+	@echo "superagent-logs/ps Follow its logs or show its status (SA_INSTANCE=name)"
 	@echo "build            Build the local platform image"
 	@echo "multiarch-build  Build both release platforms without pushing"
 	@echo "push             Build and push the versioned multi-platform image (or dispatch publish-dockerhub.yml)"
@@ -40,7 +50,8 @@ help:
 	@echo "ungoogled-smoke  Test Harness/noVNC and reject GCM port 5228 activity"
 	@echo "market-build     Build the optional community-market image"
 	@echo "market-push      Build and push its versioned multi-platform image"
-	@echo "up/down/logs     Manage the Compose service"
+	@echo "up/down/logs     Manage the Compose service (DSH_PROJECT=name for a second instance)"
+	@echo "multi-smoke         Manual: start two base instances, verify isolation, remove only them (needs Docker, not in verify)"
 	@echo "lan-up/down/logs Manage the opt-in HTTPS LAN gateway (LAN_ENV_FILE=.env.lan)"
 	@echo "lan-smoke        Test the authenticated TLS LAN gateway end to end"
 	@echo "podman-up/down   Manage the rootless Podman Compose deployment"
@@ -102,7 +113,7 @@ market-push:
 market-pull:
 	docker pull $(IMAGE):$(MARKET_IMAGE_VERSION)
 
-.PHONY: superagent-build superagent-smoke superagent-pull superagent-up superagent-down
+.PHONY: superagent-build superagent-smoke superagent-pull superagent-up superagent-down superagent-logs superagent-ps
 superagent-build:
 	docker build --file Dockerfile.superagent --build-arg BASE_IMAGE=$(IMAGE):$(MARKET_IMAGE_VERSION) --build-arg SUPERAGENT_IMAGE_VERSION=$(SUPERAGENT_IMAGE_VERSION) --build-arg SUPERAGENT_REVISION=$(SUPERAGENT_REVISION) --build-arg IMAGE_REVISION=$$(git describe --always --dirty) --tag $(IMAGE):$(SUPERAGENT_IMAGE_VERSION) .
 
@@ -110,22 +121,28 @@ superagent-smoke:
 	node scripts/superagent-smoke.cjs $(IMAGE):$(SUPERAGENT_IMAGE_VERSION)
 
 superagent-pull:
-	docker compose -p dsh-superagent -f compose.yaml -f compose.superagent.yaml pull
+	$(SA_COMPOSE) pull
 
 superagent-up:
-	docker compose -p dsh-superagent -f compose.yaml -f compose.superagent.yaml up -d --no-build
+	$(SA_COMPOSE) up -d --no-build
 
 superagent-down:
-	docker compose -p dsh-superagent -f compose.yaml -f compose.superagent.yaml down
+	$(SA_COMPOSE) down
+
+superagent-logs:
+	$(SA_COMPOSE) logs --follow deepseek-harness
+
+superagent-ps:
+	$(SA_COMPOSE) ps
 
 up:
-	docker compose up --detach --no-build
+	docker compose$(DSH_PROJECT_FLAG) up --detach --no-build
 
 down:
-	docker compose down
+	docker compose$(DSH_PROJECT_FLAG) down
 
 logs:
-	docker compose logs --follow deepseek-harness
+	docker compose$(DSH_PROJECT_FLAG) logs --follow deepseek-harness
 
 lan-up:
 	docker compose --env-file $(LAN_ENV_FILE) -f compose.yaml -f compose.lan.yaml pull
@@ -194,6 +211,9 @@ upstream-check:
 
 smoke:
 	./scripts/smoke.sh $(IMAGE):$(IMAGE_VERSION) $(DSH_VERSION) $(PNPM_VERSION)
+
+multi-smoke:
+	bash scripts/multi-instance-smoke.sh
 
 lan-smoke:
 	CADDY_IMAGE=$(CADDY_IMAGE) ./scripts/lan-smoke.sh $(IMAGE) $(IMAGE_VERSION)
