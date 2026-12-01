@@ -27,7 +27,7 @@ PLATFORMS ?= linux/amd64,linux/arm64
 DSH_PROJECT ?=
 SA_INSTANCE ?= dsh-superagent
 project_name = $(if $(shell printf '%s' '$(subst ','\'',$(value $(1)))' | grep -Eq '^[a-z0-9][a-z0-9_-]*$$' && echo ok),$(value $(1)),$(error invalid Compose project name in $(1)='$(value $(1))': use lowercase letters, digits, '-' or '_', starting with a letter or digit))
-DSH_PROJECT_FLAG = $(if $(DSH_PROJECT), -p $(call project_name,DSH_PROJECT))
+DSH_PROJECT_FLAG = $(if $(value DSH_PROJECT), -p $(call project_name,DSH_PROJECT))
 SA_COMPOSE = docker compose -p $(call project_name,SA_INSTANCE) -f compose.yaml -f compose.superagent.yaml
 
 .PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke multi-smoke market-smoke inspect ghcr-inspect market-inspect
