@@ -126,7 +126,43 @@ Conferência item a item contra §17–§21 do anexo. O que não está listado a
 
 ---
 
-## 9. Pendências explícitas
+## 9. Auditoria versão 3 (revisão desta rodada)
 
-- F1, G1, G2, G4, G6 (parcial), B4 em runtime, plugin sob `read_only`, execução do `multi-smoke`, `xdg-user-dirs` na imagem, `ps --format json`, e a conferência de `$(shell)` nas demais variáveis do Makefile.
-- O runbook continua marcado como rascunho.
+Diferença entre o anexo `(2)` e o `(3)`, verificada linha a linha:
+
+| Ponto da v3 | Veredito | Evidência no repo |
+|---|---|---|
+| A3 retirado (no-op) | **Confirmado** | `Dockerfile:327-328` (linhas 10-11 do bloco `ENV`) já definem `DISPLAY=:99` e `XDG_RUNTIME_DIR` |
+| A4 (gate `DSH_WEB_RELAY_DISABLED`) **rejeitado** | **Confirmado, e melhor justificado que na v2.** Desligar o relay deixa a única porta publicada sem resposta | `README.en.md:116`: a imagem mantém o DSH em `127.0.0.1:3080` e expõe um relay TCP em um IP concreto; o DSH recusa bind curinga desde `0.2.1-alpha.2`. A entrypoint só inicia o relay em `scripts/deepseek-harness-entrypoint:200` |
+| A2 é o único hunk que sobrevive | **Confirmado** | `F2` (`9f420c4`) implementa só as três guardas |
+| Gates G1–G11 e fases F1–F5 | **Sem mudança** entre v2 e v3 | diff das duas versões |
+
+Consequência: a implementação não muda. A4 continua fora de escopo, agora com fundamento verificado.
+
+## 10. Pendências atuais (consolidadas)
+
+Origem indicada entre colchetes: `[repo]` = verificado no repositório; `[hub]` = página do Docker Hub da imagem; `[upstream]` = issues em `runzhliu/deepseek-harness-docker`; `[npm]` = registro npm do pacote oficial.
+
+### 10.1 Bloqueadas pela falta de Docker, helm ou Pop!_OS
+- F1, G1, G2, G4, G6 (parcial: falham `compose-check` e `helm-check` por falta de binário), G7 (sem PR).
+- B4 em runtime, incluindo navegação em subpastas. `[hub]` documenta que a "主目录" do seletor é `/workspace`, o que confirma o código, mas não o runtime.
+- Plugin sob `read_only`: reinício e `dsh plugin --profile web list`. A hipótese do store em `/tmp` continua sem teste.
+- `make multi-smoke` real, e `ps --format json` do Compose.
+
+### 10.2 Novas nesta rodada
+- **Sintoma 403 cross-site (`[upstream]` issue #52, aberta em 29/11/2026).** O DSH 0.2.3 recusa `Sec-Fetch-Site: cross-site` com 403, antes de rotas e autenticação, sem opção de configuração. Atinge PWA instalado, links de outro site e retorno OIDC. A imagem deste repo usa a mesma base `0.2.3-alpha.3`, então é **afetada por herança**. O `compose.lan.yaml` (HTTPS atrás do Caddy com `--trusted-host`) é o formato em que isso aparece. **Ação feita:** linha de troubleshooting com o diagnóstico por `curl`. **Decisão pendente:** não há workaround suportado no repo; o plugin `dsh-always-on` (upstream de terceiro) resolveria parte do caso, mas não foi avaliado nem adotado.
+- **`ERR_PNPM_UNEXPECTED_STORE` (`[hub]`).** Reparo documentado com `dsh-market-repair-store`, só na variante market. **Ação feita:** procedimento no runbook (4.4), marcado como não executado.
+- **Super Agent pull (`[repo]` e `[hub]`).** A versão anterior do runbook desencorajava `superagent-pull` por suspeita de tag não publicada. Errado: `README.en.md:329` documenta o pull, e `[hub]` diz que as imagens `…-superagent.1` estão publicadas. **Ação feita:** runbook corrigido, com `superagent-build` como alternativa.
+
+### 10.3 Pendências de código e cobertura
+- Auditar se `IMAGE`, `IMAGE_VERSION` e outras variáveis do Makefile têm o mesmo padrão de `$(shell)` corrigido em `DSH_PROJECT`/`SA_INSTANCE`. Não auditado.
+- `scripts/dsh-web-relay.test.cjs` roda em `plugin-check` e, portanto, em `make verify`. **[repo]** Passou aqui: 5/5. Cobertura confirmada.
+
+### 10.4 Monitoramento de versão
+- **Pin atual:** `@deepseek-ai/dsh@0.2.3-alpha.3`. `[npm]` confirma que é a tag `alpha` publicada (`dist-tags`: `alpha: 0.2.3-alpha.3`, `latest: 0.2.2-rc.5`). O pin está alinhado à tag alpha, não à `latest`.
+- `[hub]` menciona "alpha.4 插件兼容性" (`engines.dsh`), mas `[npm]` não lista `0.2.3-alpha.4`. Não há upgrade a fazer; só acompanhar.
+- Issue #38 (`[upstream]`, API de gestão de plugins): pedido de funcionalidade, sem impacto no plano.
+- Issue #36 (`[upstream]`, Quick start falha): **resolvida upstream** pelo pin `0.1.7-alpha.1-r1`. Este repo já parte do pin atual; não há ação.
+
+### 10.5 Documentação
+- O runbook `docs/OPERATIONS.pt-BR.md` continua como **rascunho**. Só sai desse status quando cada bloco de comando for executado ao menos uma vez no Pop!_OS (critério (ii) do F4).

@@ -60,6 +60,7 @@ DSH_WORKSPACE=$HOME/dsh-projects make up
 
 - **[código]** O `compose.yaml` monta `${DSH_WORKSPACE}` em `/workspace`, e a imagem define `HOME=/workspace`.
 - **[código]** Sem caminho explícito, o seletor de diretório do host lista o diretório home (contrato do pacote `@deepseek-ai/dsh-host-directory-picker`). Com `HOME=/workspace` na imagem, a listagem parte de `/workspace`.
+- **[documentado upstream]** A página do Docker Hub da imagem diz que a "主目录" (home) do seletor é `/workspace`, e não `/home/node`. Isso confirma a leitura do código; falta confirmar em runtime.
 - **[validar]** Abra a Web UI e confirme que o seletor começa em `/workspace` e mostra `projeto-a` e `projeto-b`. Se não começar, o modo multi-projeto não está confirmado para a sua versão. Nesse caso, use uma instância por projeto (seção 2).
 
 ### 1.3 Guardrail: nunca monte o seu `$HOME` inteiro
@@ -116,8 +117,9 @@ docker compose -p dsh-app2 ps
 O Super Agent tem projeto Compose próprio (`SA_INSTANCE`), volumes próprios e portas próprias.
 
 ```bash
-# primeiro: construir a imagem local do Super Agent (o pull só funciona se a tag estiver publicada)
-make superagent-build
+# primeiro: a imagem do Super Agent (publicada em Docker Hub e GHCR; é o caminho documentado no README.en.md)
+make superagent-pull
+# alternativa, para construir localmente: make superagent-build
 
 # instância sa2
 SA_INSTANCE=sa2 DSH_PORT=3082 DSH_DESKTOP_PORT=6082 \
@@ -193,7 +195,20 @@ docker compose exec -u node deepseek-harness sh -c 'echo "$npm_config_store_dir"
 
 Se o plugin não listar após o restart, o store está fora do volume. Repita a instalação com `-e npm_config_store_dir=...` e confirme de novo.
 
-### 4.4 Remover
+### 4.4 Erro `ERR_PNPM_UNEXPECTED_STORE` (variante market)
+
+**[documentado upstream]** Acontece quando o `dsh-home` foi usado antes por outra versão major do pnpm. Procedimento documentado pela imagem (use a variante market; o script `dsh-market-repair-store` existe só nela):
+
+```bash
+docker compose -f compose.yaml -f compose.market.yaml stop deepseek-harness
+docker compose -f compose.yaml -f compose.market.yaml run --rm --no-deps \
+  --entrypoint dsh-market-repair-store deepseek-harness
+docker compose -f compose.yaml -f compose.market.yaml up -d --no-build
+```
+
+O reparo relinka as dependências pelo `package.json`, usa `/home/node/.dsh/pnpm-store` e preserva `node_modules` antigo em `/home/node/.dsh/backups/`. **[validar]** Não executado aqui.
+
+### 4.5 Remover
 
 ```bash
 docker compose exec -u node deepseek-harness dsh plugin --profile web remove <nome-do-pacote>
@@ -256,6 +271,7 @@ Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
 | `permission denied` em `/workspace` | A pasta do host não é do UID 1000 | Ajuste o dono da pasta. **Não use `chmod 777`.** |
 | Criação do workspace padrão falha no primeiro uso | A imagem não instala `xdg-user-dirs`, e o DSH pergunta `xdg-user-dir DOCUMENTS` para propor a pasta padrão | **[validar]** Selecione uma pasta pelo seletor, ou defina `DSH_WORKSPACE`. |
 | Plugin some depois de reiniciar | Store do pnpm fora do volume | Seção 4.3. |
+| Página mostra só `forbidden` (403) ao abrir por PWA, link de outro site ou login OIDC, mas `127.0.0.1:3080` digitado funciona | **[documentado upstream]** Issue upstream `runzhliu/deepseek-harness-docker#52` (aberta em 29/11/2026): o DSH 0.2.3 recusa com 403 toda requisição com `Sec-Fetch-Site: cross-site`, antes de rotas e autenticação. `--trusted-host` não resolve, porque não há opção para essa checagem. | Diagnóstico: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:3080/` deve dar `403`; sem o header, `401`. **[validar]** nesta trilha. Abra pelo endereço digitado. Não há workaround suportado no repo. |
 
 Para ver tudo de uma vez:
 
