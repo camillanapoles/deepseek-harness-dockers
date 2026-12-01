@@ -155,7 +155,7 @@ Origem indicada entre colchetes: `[repo]` = verificado no repositório; `[hub]` 
 - **Super Agent pull (`[repo]` e `[hub]`).** A versão anterior do runbook desencorajava `superagent-pull` por suspeita de tag não publicada. Errado: `README.en.md:329` documenta o pull, e `[hub]` diz que as imagens `…-superagent.1` estão publicadas. **Ação feita:** runbook corrigido, com `superagent-build` como alternativa.
 
 ### 10.3 Pendências de código e cobertura
-- Auditar se `IMAGE`, `IMAGE_VERSION` e outras variáveis do Makefile têm o mesmo padrão de `$(shell)` corrigido em `DSH_PROJECT`/`SA_INSTANCE`. Não auditado.
+- **Auditoria de `$(shell)` nas variáveis do Makefile (feita nesta rodada).** 24 de 26 variáveis executavam `$(shell …)` quando recebiam o valor por ambiente ou linha de comando. Correção: guarda no topo do Makefile (`reject_dollar`) que recusa `$` em valores de origem `environment` ou `command line` para as 28 variáveis de configuração. Defaults (origem `file`) não são afetados. Testado: as 28 variáveis rejeitadas por linha de comando (exit 2, sem artefato); por ambiente, `DSH_PROJECT_FLAG` e `SA_COMPOSE` são sobrescritas pelo próprio Makefile, então o valor do ambiente é ignorado e nada executa; overrides válidos continuam funcionando; G10 idêntico.
 - `scripts/dsh-web-relay.test.cjs` roda em `plugin-check` e, portanto, em `make verify`. **[repo]** Passou aqui: 5/5. Cobertura confirmada.
 
 ### 10.4 Monitoramento de versão

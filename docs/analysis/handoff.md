@@ -49,7 +49,7 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 
 ### 3.2 Não dependem de Docker (podem ser feitas agora)
 
-- Auditar `IMAGE`, `IMAGE_VERSION` e demais variáveis do Makefile quanto ao padrão `$(shell)`.
+- ~~Auditar `IMAGE`, `IMAGE_VERSION` e demais variáveis do Makefile quanto ao padrão `$(shell)`.~~ Feito: 24 de 26 eram vulneráveis; guarda `reject_dollar` no topo do Makefile. Testado sem Docker.
 - Decidir sobre o sintoma 403 cross-site (issue upstream #52). Não há workaround suportado no repo. O plugin `dsh-always-on` foi citado pelo upstream, mas não foi avaliado.
 
 ## 4. Como validar sem Docker

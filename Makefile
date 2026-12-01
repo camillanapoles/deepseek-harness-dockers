@@ -30,6 +30,15 @@ project_name = $(if $(shell printf '%s' '$(subst ','\'',$(value $(1)))' | grep -
 DSH_PROJECT_FLAG = $(if $(value DSH_PROJECT), -p $(call project_name,DSH_PROJECT))
 SA_COMPOSE = docker compose -p $(call project_name,SA_INSTANCE) -f compose.yaml -f compose.superagent.yaml
 
+# Values from the environment or the command line are expanded by make when used
+# (recursive variables and $(shell)). Refuse a '$' in them: image names, versions,
+# project names and paths never need one. Makefile defaults (origin file) are not checked.
+GUARDED_VARS := BROWSER_PLUGIN_VERSION BWRAP_IMAGE_VERSION CADDY_IMAGE CADDY_VERSION DSH_MARKET_VERSION DSH_PROJECT DSH_PROJECT_FLAG DSH_VERSION GHCR_IMAGE IMAGE IMAGE_VERSION LAN_ENV_FILE MARKET_IMAGE_VERSION NODE_IMAGE PLATFORMS PNPM_VERSION PODMAN PODMAN_COMPOSE SA_COMPOSE SA_INSTANCE SUPERAGENT_IMAGE_VERSION SUPERAGENT_REVISION UNGOOGLED_CHROMIUM_AMD64_SHA256 UNGOOGLED_CHROMIUM_ARM64_SHA256 UNGOOGLED_CHROMIUM_VERSION UNGOOGLED_IMAGE_VERSION
+define reject_dollar
+$(if $(filter environment command% override,$(origin $(1))),$(if $(findstring $$,$(value $(1))),$(error $(1) comes from the environment or the command line and contains '$$'; use a value without '$$')))
+endef
+$(foreach v,$(GUARDED_VARS),$(eval $(call reject_dollar,$(v))))
+
 .PHONY: help build multiarch-build push pull ghcr-pull bwrap-build bwrap-push bwrap-pull bwrap-smoke bwrap-inspect ungoogled-build ungoogled-multiarch-build ungoogled-push ungoogled-pull ungoogled-smoke ungoogled-inspect market-build market-push market-pull up down logs lan-up lan-down lan-logs lan-smoke podman-up podman-down podman-logs podman-smoke compose-check helm-check plugin-check dockerhub-check version-check verify upstream-check smoke multi-smoke market-smoke inspect ghcr-inspect market-inspect
 
 help:
