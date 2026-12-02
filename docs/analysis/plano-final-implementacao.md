@@ -241,7 +241,7 @@ Contrato devolvido pela imagem `0.2.3-alpha.3-r1-superagent.1`: `superagent 0.1.
 
 - Backup: `dsh-home` de 101M → `~/dsh-backups/dsh-home-2026-12-02.tgz` de **47M**, criado como usuário comum (uid 1000 lê os arquivos `node`).
 - Restauração: **falha como usuário comum** (cascata de `tar: …: Cannot open: No such file or directory`, 0 arquivos restaurados) e **funciona como root com `--same-owner`**; validação por `diff` das listas de caminhos: **idênticas**, 1124 entradas / 451 arquivos, donos `node:node`, `.credentials.yaml` e `profiles/web` de volta, `dsh plugin --profile web list` igual ao de antes.
-- **Incidente (2026-12-02):** o teste do §5.3 usou `DSH_PROJECT=dshprobe-cnmfs docker compose down -v`. `DSH_PROJECT` é variável **do Makefile**, não do `docker compose`: o comando rodou no projeto **padrão** e apagou a instância principal com `dsh-home` e `dsh-workspace`. Recuperado na hora a partir do backup da §5.2 (dsh-home íntegro, novo token); **o conteúdo de `/workspace` não tinha backup e foi perdido**. O runbook ganhou a §5.4 com a forma correta e a §6 ganhou a linha de diagnóstico.
+- **Incidente (2026-12-02):** o teste do §5.3 usou `DSH_PROJECT=dshprobe-cnmfs docker compose down -v`. `DSH_PROJECT` é variável **do Makefile**, não do `docker compose`: o comando rodou no projeto **padrão** e apagou a instância principal e o **volume** `dsh-home`. Recuperado na hora a partir do backup da §5.2 (dsh-home íntegro — 117M, 455 arquivos, novo token). O `/workspace` **não** foi atingido: `docker inspect` mostra `bind → /workspace` com `Source=/home/cnmfs/dsh-projects/dsh-workspace`, e `down -v` só remove volumes nomeados. O runbook ganhou a §5.4 com a forma correta e a §6 ganhou a linha de diagnóstico.
 
 ### 11.8 Critério (i) e §8
 

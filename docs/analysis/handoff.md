@@ -80,7 +80,7 @@ Esperado hoje: `version-check`, `dockerhub-check`, `plugin-check`, `ui-check` = 
 
 1. ~~No Pop!_OS: `make build`, `make smoke`, `make verify`.~~ **feito em 2026-12-02**, tudo passando.
 2. ~~Rodar `make multi-smoke`.~~ **feito**: PASS, sem resíduo.
-3. ~~Executar os blocos do runbook que ainda exigem browser/reboot.~~ **feito**: §3 (Super Agent com `SA_INSTANCE`, F3 recusando nome inválido), §4 (plugin/store) e §5 (backup + restore real + `down`/`up`). **Incidente registrado**: `DSH_PROJECT` é do Makefile, não do Compose; um `down -v` mal apontado apagou a instância principal e o `/workspace` (dsh-home recuperado do backup, runbook §5.4).
+3. ~~Executar os blocos do runbook que ainda exigem browser/reboot.~~ **feito**: §3 (Super Agent com `SA_INSTANCE`, F3 recusando nome inválido), §4 (plugin/store) e §5 (backup + restore real + `down`/`up`). **Incidente registrado**: `DSH_PROJECT` é do Makefile, não do Compose; um `down -v` mal apontado apagou a instância principal e o **volume** `dsh-home` (recuperado do backup). O `/workspace` é **bind mount** de `~/dsh-projects/dsh-workspace` e não foi afetado (runbook §5.4).
 4. B4 exige o clique humano no picker de pasta da Web UI — a UI autentica e carrega, mas o seletor é um `input` nativo do navegador.
 5. G7 é estrutural: o `ci.yml` só passa a rodar quando `.github/` estiver no `main`. Decidir entre (a) fazer merge do PR #3 e exercitar o CI no PR seguinte, ou (b) abrir antes um PR mínimo só com `.github/`.
 6. Depois: decidir sobre `dsh-always-on` ou esperar a #52.

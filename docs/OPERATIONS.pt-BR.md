@@ -291,7 +291,7 @@ docker run --rm --user 0:0 \
 ### 5.3 Apagar de vez (destrutivo)
 
 ```bash
-docker compose down -v         # apaga dsh-home e dsh-workspace do projeto atual
+docker compose down -v         # apaga o volume dsh-home do projeto atual (/workspace é bind e sobrevive)
 ```
 
 Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
@@ -304,7 +304,7 @@ Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
 DSH_PROJECT=outro docker compose down -v   # ERRADO: apaga o projeto do diretório atual
 ```
 
-ignora `DSH_PROJECT` e usa o nome do diretório como projeto — ou seja, **apaga a instância principal**, com volumes. Foi assim que uma instância de 6 horas perdeu `dsh-home` e `dsh-workspace` nesta rodada (recuperada do backup da §5.2, sem o `/workspace`).
+ignora `DSH_PROJECT` e usa o nome do diretório como projeto — ou seja, **apaga a instância principal**. Foi assim que uma instância de 6 horas perdeu o volume `dsh-home` nesta rodada (recuperado do backup da §5.2). O `/workspace` **não** foi afetado: é bind mount de `~/dsh-projects/dsh-workspace`, e `down -v` só remove volumes nomeados.
 
 Formas corretas de apontar para outro projeto:
 
