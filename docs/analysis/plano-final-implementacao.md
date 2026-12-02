@@ -247,6 +247,13 @@ Contrato devolvido pela imagem `0.2.3-alpha.3-r1-superagent.1`: `superagent 0.1.
 
 - `docs/OPERATIONS.pt-BR.md` **não cita versão literal de imagem**: o cabeçalho citava `Docker 29.10.1`/`Compose v2.39.1` (o Compose medido é **v5.8.1** — número errado) e foi reescrito. Restam apenas evidências de medição (plugin `0.1.8`, `pnpm 10.15.1`) e IPs/portas.
 - Critério (iv): nenhum alvo novo em `verify`/CI (Makefile intocado nesta rodada).
+
+### 11.9 G7 (PR + `ci.yml`) — PR aberto, **CI não roda: `main` não tem `.github/`**
+
+- PR aberto: **#3** `https://github.com/camillanapoles/deepseek-harness-dockers/pull/3` (base `main`, head `cnmfs-dev`), `MERGEABLE`, não é draft. Checks do GitHub: só `CodeRabbit skipping` e `Copilot Code Review`.
+- **Nenhum run de `ci.yml` foi criado.** Diagnóstico: `git ls-tree -r --name-only origin/main | grep '^\.github/'` → **vazio**: o `main` não tem `.github/` nenhum. Esta branch é que **introduz** os 10 arquivos de `.github/` (incluindo `ci.yml`). O GitHub registra workflow a partir do branch base/default; `gh api …/actions/workflows` lista **um só** workflow (`copilot-pull-request-reviewer`) e `gh run list --workflow ci.yml` devolve **404**.
+- Consequência para o critério G7: ele **não é validável neste PR** — o `ci.yml` só passa a existir para o GitHub quando entrar em `main` (num merge ou num PR que o adicione à base). Não é falha do PR; é estado do repositório.
+- Opções (decisão aberta, não tomada aqui): (a) fazer merge deste PR e, no PR seguinte, o `ci.yml` já roda; (b) abrir um PR mínimo só com `.github/` primeiro, para então exercitar o CI.
 - **G7**: abrir PR e aguardar `ci.yml`.
 - **`shellcheck` ausente** no host: a lint de scripts não foi executada.
 - Blocos do runbook que exigem browser ou reboot real seguem `[validar]`.

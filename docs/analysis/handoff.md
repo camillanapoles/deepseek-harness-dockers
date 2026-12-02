@@ -41,7 +41,7 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 | Smoke | `make smoke` | **passou** |
 | Render | `make compose-check` e `make helm-check` | **passaram** |
 | Agregado | `make verify` completo | **passou** (`rc=0`) |
-| CI | Abrir PR e aguardar `ci.yml` | **pendente** |
+| CI | Abrir PR e aguardar `ci.yml` | **PR aberto (#3)**, mas o `ci.yml` **não roda**: `origin/main` não tem `.github/` (a branch é que introduz os workflows). `gh api …/actions/workflows` só vê o `copilot-pull-request-reviewer`; `gh run list --workflow ci.yml` → 404 (plano §11.9) |
 | B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | **parcial**: UI autentica e carrega (screenshot via CDP); o picker exige clique humano no noVNC |
 | Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | **feito**: store de `/tmp` trava o profile `web`; profile novo com store no volume sobrevive ao restart (plano §11.3) |
 | Multi-instância | `make multi-smoke` real; conferir que remove só o próprio projeto | **passou**, sem resíduo |
@@ -81,4 +81,6 @@ Esperado hoje: `version-check`, `dockerhub-check`, `plugin-check`, `ui-check` = 
 1. ~~No Pop!_OS: `make build`, `make smoke`, `make verify`.~~ **feito em 2026-12-02**, tudo passando.
 2. ~~Rodar `make multi-smoke`.~~ **feito**: PASS, sem resíduo.
 3. ~~Executar os blocos do runbook que ainda exigem browser/reboot.~~ **feito**: §3 (Super Agent com `SA_INSTANCE`, F3 recusando nome inválido), §4 (plugin/store) e §5 (backup + restore real + `down`/`up`). **Incidente registrado**: `DSH_PROJECT` é do Makefile, não do Compose; um `down -v` mal apontado apagou a instância principal e o `/workspace` (dsh-home recuperado do backup, runbook §5.4).
-4. Falta o clique humano no picker de pasta da Web UI (B4) e o G7 (PR + `ci.yml`). Depois: decidir sobre `dsh-always-on` ou esperar a #52.
+4. B4 exige o clique humano no picker de pasta da Web UI — a UI autentica e carrega, mas o seletor é um `input` nativo do navegador.
+5. G7 é estrutural: o `ci.yml` só passa a rodar quando `.github/` estiver no `main`. Decidir entre (a) fazer merge do PR #3 e exercitar o CI no PR seguinte, ou (b) abrir antes um PR mínimo só com `.github/`.
+6. Depois: decidir sobre `dsh-always-on` ou esperar a #52.
