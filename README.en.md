@@ -187,6 +187,8 @@ docker compose logs --no-color deepseek-harness | grep 'dsh web:'
 
 Open the complete <http://127.0.0.1:3080> URL carrying `?token=...` after `dsh web:` in the logs. Harness exchanges that process-scoped launch token for a signed cookie and redirects to the clean root path; opening the root without a token returns `401`. Configure a model and credentials in Settings. The **Browser desktop** action in the sidebar opens an interactive container Chromium directly inside the Harness Web UI. The named `dsh-home` volume preserves both Harness state and the browser profile across container recreation.
 
+For several projects, extra instances, Super Agent instances, plugins under `read_only`, backup and troubleshooting, see [Operations guide (pt-BR, draft)](docs/OPERATIONS.pt-BR.md).
+
 When `DSH_WORKSPACE` is unset, Compose uses a separate `dsh-workspace` named volume so the Agent cannot accidentally modify this repository. Set `DSH_WORKSPACE=/absolute/path/to/project` only after choosing the intended host project.
 
 The default immutable image revision is [`runzhliu/deepseek-harness:0.2.3-alpha.3-r1`](https://hub.docker.com/r/runzhliu/deepseek-harness). The same multi-platform artifact is also published to GitHub Container Registry as [`ghcr.io/runzhliu/deepseek-harness:0.2.3-alpha.3-r1`](https://github.com/users/runzhliu/packages/container/package/deepseek-harness). `r1` attaches the matching official Playwright MCP Browser Use provider to the visible Chromium and retains versioned noVNC asset paths so an upgrade cannot mix incompatible cached ES modules. Compose keeps the build definition for reproducibility and review; run `docker compose build --pull` before startup when you explicitly want a local build.
