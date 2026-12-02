@@ -223,8 +223,30 @@ Contrato devolvido pela imagem `0.2.3-alpha.3-r1-superagent.1`: `superagent 0.1.
 
 ### 11.5 Continua em aberto
 
-- **B4**: seletor da Web UI partindo de `/workspace` e navegando subpastas — exige browser; não executado.
+- **B4** (seletor de pasta da Web UI): **parcialmente verificado**. A Web UI autentica e carrega no Chromium da própria imagem (CDP em `127.0.0.1:9222`, navegação para `/?token=…` → `303` → `/`, screenshot da tela de configurações). O *picker* de pasta em si não foi clicado: exige interação humana na tela do no VNC.
 - **`make superagent-up`/`down`/`ps` com `SA_INSTANCE`** (F3 em runtime): só o smoke rodou; os alvos de ciclo de vida seguem sem execução.
+
+### 11.6 Super Agent em ciclo de vida real (runbook §3) — **executado**
+
+| Passo | Resultado |
+|---|---|
+| Nome inválido (`SA_INSTANCE='SA2_bad'`) | recusado **antes** de qualquer comando: `Makefile:127: *** invalid Compose project name in SA_INSTANCE='SA2_bad': use lowercase letters, digits, '-' or '_', starting with a letter or digit.  Stop.` |
+| `SA_INSTANCE=sa2 DSH_PORT=3082 DSH_DESKTOP_PORT=6082 DSH_SUPERAGENT_WORKSPACE=~/projetos/sa2 make superagent-up` | subiu `sa2-deepseek-harness-1`, imagem `…:0.2.3-alpha.3-r1-superagent.1`, **healthy**, `127.0.0.1:3082->3080`, `127.0.0.1:6082->6080` |
+| `make superagent-ps` | mostra a instância `sa2` com imagem e comando corretos |
+| Log do `sa2` | `Super Agent initialized in its dedicated volume; sources and processing are off until configured.` + `container Web relay: 172.16.160.2:3080 -> 127.0.0.1:3080` + `dsh web: …?token=…` |
+| Isolamento | `3082` → `401` (precisa de token) e a instância principal em `3080` continuou `401`/healthy; portas e volumes distintos |
+| `make superagent-down` | removeu **só** o container do `sa2`; a instância principal seguiu healthy |
+
+### 11.7 Persistência, backup e restauração (runbook §5) — **executado, com incidente**
+
+- Backup: `dsh-home` de 101M → `~/dsh-backups/dsh-home-2026-12-02.tgz` de **47M**, criado como usuário comum (uid 1000 lê os arquivos `node`).
+- Restauração: **falha como usuário comum** (cascata de `tar: …: Cannot open: No such file or directory`, 0 arquivos restaurados) e **funciona como root com `--same-owner`**; validação por `diff` das listas de caminhos: **idênticas**, 1124 entradas / 451 arquivos, donos `node:node`, `.credentials.yaml` e `profiles/web` de volta, `dsh plugin --profile web list` igual ao de antes.
+- **Incidente (2026-12-02):** o teste do §5.3 usou `DSH_PROJECT=dshprobe-cnmfs docker compose down -v`. `DSH_PROJECT` é variável **do Makefile**, não do `docker compose`: o comando rodou no projeto **padrão** e apagou a instância principal com `dsh-home` e `dsh-workspace`. Recuperado na hora a partir do backup da §5.2 (dsh-home íntegro, novo token); **o conteúdo de `/workspace` não tinha backup e foi perdido**. O runbook ganhou a §5.4 com a forma correta e a §6 ganhou a linha de diagnóstico.
+
+### 11.8 Critério (i) e §8
+
+- `docs/OPERATIONS.pt-BR.md` **não cita versão literal de imagem**: o cabeçalho citava `Docker 29.10.1`/`Compose v2.39.1` (o Compose medido é **v5.8.1** — número errado) e foi reescrito. Restam apenas evidências de medição (plugin `0.1.8`, `pnpm 10.15.1`) e IPs/portas.
+- Critério (iv): nenhum alvo novo em `verify`/CI (Makefile intocado nesta rodada).
 - **G7**: abrir PR e aguardar `ci.yml`.
 - **`shellcheck` ausente** no host: a lint de scripts não foi executada.
 - Blocos do runbook que exigem browser ou reboot real seguem `[validar]`.

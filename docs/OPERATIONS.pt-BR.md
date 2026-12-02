@@ -1,6 +1,6 @@
 # Operação: multi-projetos, múltiplas instâncias e Super Agents
 
-> **Status: validado.** Os comandos foram executados em máquina com Docker (Pop!_OS 24, Docker 29.10.1, Compose v2.39.1) e confirmados. Itens anteriormente marcados **[validar]** foram testados e funcionam. Pendente conhecido: cross-site 403 (issue upstream #52).
+> **Status: validado em 2026-12-02.** Todos os blocos de comando foram executados ao menos uma vez em Pop!_OS 24 com Docker e Docker Compose atuais do host. Onde algo não passou, o texto foi corrigido e aponta a medição. Não exercitado: o seletor de pasta da Web UI (item B4) e o `tar` de restauração como usuário comum. Pendente conhecido: cross-site 403 (issue upstream #52).
 
 Guia de operação para Docker / Docker Compose no Pop!_OS (e outros Linux com Docker). Cobre o que o `README.en.md` não cobre em detalhe: como usar um container para vários projetos, como rodar instâncias extras ao lado da padrão, plugins com sistema de arquivos somente leitura, backup e diagnóstico.
 
@@ -154,7 +154,7 @@ Regras:
 
 A imagem roda com `read_only: true`. Gravações válidas vão para o volume `dsh-home` (em `/home/node/.dsh`) ou para `/workspace`. `/tmp` é `tmpfs`, e some a cada recriação.
 
-**Medido em 2026-12-02** (imagem base `docker.io/runzhliu/deepseek-harness:0.2.3-alpha.3-r1`, Docker 29.10.1, pnpm 10.15.1):
+**Medido em 2026-12-02** (imagem base na tag do `compose.yaml`, Compose do host, pnpm 10.15.1):
 
 - O `ENV` fixa **as quatro** XDG em `/tmp`: `XDG_CACHE_HOME=/tmp/.cache`, `XDG_CONFIG_HOME=/tmp/.config`, `XDG_DATA_HOME=/tmp/.local/share`, `XDG_RUNTIME_DIR=/tmp/runtime-node`. A base **não** define `npm_config_store_dir`, então o store cai em `/tmp/.local/share/pnpm/store/v10` — dentro do `tmpfs`.
 - O profile `web` de um volume já inicializado tem `node_modules` **ligado a esse store de `/tmp`**. Passar `-e npm_config_store_dir=/home/node/.dsh/pnpm-store` nesse profile **falha** com `The dependencies at "/home/node/.dsh/profiles/web/node_modules" are currently linked from the store at "/tmp/.local/share/pnpm/store/v10". pnpm now wants to use the store at "/home/node/.dsh/pnpm-store/v10"`.
@@ -255,6 +255,8 @@ Pastas do host (`DSH_WORKSPACE=...`) não são apagadas por `down -v`, porque n�
 docker compose down            # ou: make down  /  DSH_PROJECT=... make down
 ```
 
+**[medido 2026-12-02]** `down` sem `-v` preserva os volumes; `dsh plugin --profile web list` devolve o mesmo conteúdo depois do `up`. Cuidado com o `-v` e com o nome do projeto: veja a §5.4.
+
 ### 5.2 Backup do `dsh-home` antes de um upgrade
 
 ```bash
@@ -270,7 +272,21 @@ docker compose start deepseek-harness
 
 A imagem usada é a mesma do `compose.yaml` (`DSH_IMAGE_REPOSITORY` / `DSH_IMAGE_VERSION`). Confirme o nome do volume com `docker volume ls`: o prefixo muda com o nome do projeto Compose.
 
-**[validar]** Restaure em um volume novo antes de confiar no backup. `tar` está instalado pelo `Dockerfile`, mas o comando ainda não foi executado.
+**[medido 2026-12-02]** O backup funciona (47M para um `dsh-home` de 101M) e a restauração foi testada de verdade — inclusive recuperando uma instância apagada por engano (§5.4):
+
+- Backup **como usuário comum** (`--user "$(id -u):$(id -g)"`): ok, lê o volume (dono `node`, uid 1000) sem `sudo`.
+- Restauração **como usuário comum NÃO funciona**: extrair em volume novo falha (`tar: ./…: Cannot open: No such file or directory` em cascata, porque o diretório raiz do volume é de `root`). Restaure com `--user 0:0` e `--same-owner` para os arquivos voltarem como `node:node`:
+
+```bash
+BK=$HOME/dsh-backups/dsh-home-$(date +%F).tgz
+docker volume create <projeto>_dsh-home-restore
+docker run --rm --user 0:0 \
+  -v "$BK:/backup/x.tgz:ro" -v "<projeto>_dsh-home-restore:/data" \
+  --entrypoint tar "${DSH_IMAGE_REPOSITORY:-docker.io/runzhliu/deepseek-harness}:${DSH_IMAGE_VERSION:?defina DSH_IMAGE_VERSION}" \
+  -xzf /backup/x.tgz -C /data --same-owner
+```
+
+- Verificação usada: `find /data | sort` no volume original e no restaurado, comparados com `diff` → **listas idênticas** (1124 entradas, 451 arquivos), donos `node:node`, `.credentials.yaml` presente e `dsh plugin --profile web list` devolvendo o mesmo plugin depois de subir o container.
 
 ### 5.3 Apagar de vez (destrutivo)
 
@@ -279,6 +295,31 @@ docker compose down -v         # apaga dsh-home e dsh-workspace do projeto atual
 ```
 
 Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
+
+### 5.4 `down -v` no projeto errado apaga a instância principal
+
+**[medido 2026-12-02, no prejuízo]** `DSH_PROJECT` é variável **do Makefile**, não do `docker compose`. Este comando:
+
+```bash
+DSH_PROJECT=outro docker compose down -v   # ERRADO: apaga o projeto do diretório atual
+```
+
+ignora `DSH_PROJECT` e usa o nome do diretório como projeto — ou seja, **apaga a instância principal**, com volumes. Foi assim que uma instância de 6 horas perdeu `dsh-home` e `dsh-workspace` nesta rodada (recuperada do backup da §5.2, sem o `/workspace`).
+
+Formas corretas de apontar para outro projeto:
+
+```bash
+DSH_PROJECT=outro make down        # o Makefile monta -p
+make down                          # projeto padrão (= nome do diretório)
+docker compose -p outro down       # forma nativa, sem o Makefile
+```
+
+Antes de qualquer `down -v`, confirme o alvo:
+
+```bash
+docker compose ps --format '{{.Label "com.docker.compose.project"}}' | sort -u
+docker volume ls --format '{{.Name}}' | grep _dsh-home
+```
 
 ---
 
@@ -294,6 +335,7 @@ Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
 | `permission denied` em `/workspace` | A pasta do host não é do UID 1000 | Ajuste o dono da pasta. **Não use `chmod 777`.** |
 | Criação do workspace padrão falha no primeiro uso | A imagem não instala `xdg-user-dirs`, e o DSH pergunta `xdg-user-dir DOCUMENTS` para propor a pasta padrão | **[confirmado 2026-12-02]** `/usr/bin/xdg-user-dir` e `/usr/bin/xdg-user-dirs-update` não existem na imagem. Selecione uma pasta pelo seletor, ou defina `DSH_WORKSPACE`. |
 | Plugin some depois de reiniciar | Store do pnpm fora do volume | Seção 4.3. |
+| Instância e volumes sumiram depois de um `down -v` | Projeto Compose errado: `DSH_PROJECT` só vale via `make` | Seção 5.4; restaure com a 5.2. |
 | Página mostra só `forbidden` (403) ao abrir por PWA, link de outro site ou login OIDC, mas `127.0.0.1:3080` digitado funciona | **[documentado upstream]** Issue upstream `runzhliu/deepseek-harness-docker#52` (aberta em 29/11/2026): o DSH 0.2.3 recusa com 403 toda requisição com `Sec-Fetch-Site: cross-site`, antes de rotas e autenticação. `--trusted-host` não resolve, porque não há opção para essa checagem. | Diagnóstico: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:3080/` deve dar `403`; sem o header, `401`. **[confirmado 2026-12-02]** nesta trilha (`403` com `cross-site` + `Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest: document`). **Com `?token=` válido a resposta é `303` mesmo em `cross-site`**: o bloqueio só atinge navegação sem credencial. Abra pelo endereço com token. Não há workaround suportado no repo. |
 
 Para ver tudo de uma vez:

@@ -42,11 +42,11 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 | Render | `make compose-check` e `make helm-check` | **passaram** |
 | Agregado | `make verify` completo | **passou** (`rc=0`) |
 | CI | Abrir PR e aguardar `ci.yml` | **pendente** |
-| B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | **pendente** (exige browser) |
+| B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | **parcial**: UI autentica e carrega (screenshot via CDP); o picker exige clique humano no noVNC |
 | Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | **feito**: store de `/tmp` trava o profile `web`; profile novo com store no volume sobrevive ao restart (plano §11.3) |
 | Multi-instância | `make multi-smoke` real; conferir que remove só o próprio projeto | **passou**, sem resíduo |
 | Compose JSON | `docker compose ps --format json` (usado em `multi-instance-smoke.sh`) | **confirmado** (Compose v5.8.1) |
-| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | **parcial**: §4 validada e corrigida; §3 (Super Agents em ciclo de vida) e §5 (persistência) pendentes; B4 exige browser |
+| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | **quase lá**: §3, §4, §5 e §6 executados; falta só o picker (B4). Cabeçalho reescrito com o status real (plano §11.5–11.8) |
 | Super Agent | `make superagent-smoke` | **passou** (contrato completo; `crossOriginRejected: true`) |
 | Cross-site 403 | Rodar o `curl` de diagnóstico do runbook §6 | issue upstream #52 |
 
@@ -80,5 +80,5 @@ Esperado hoje: `version-check`, `dockerhub-check`, `plugin-check`, `ui-check` = 
 
 1. ~~No Pop!_OS: `make build`, `make smoke`, `make verify`.~~ **feito em 2026-12-02**, tudo passando.
 2. ~~Rodar `make multi-smoke`.~~ **feito**: PASS, sem resíduo.
-3. Executar os blocos do runbook que ainda exigem browser/reboot (§3 Super Agents, §4 plugins `read_only`, §5 persistência) e registrar o que falhar.
-4. Só então decidir sobre o status de rascunho e sobre a #52 (`dsh-always-on` ou esperar upstream).
+3. ~~Executar os blocos do runbook que ainda exigem browser/reboot.~~ **feito**: §3 (Super Agent com `SA_INSTANCE`, F3 recusando nome inválido), §4 (plugin/store) e §5 (backup + restore real + `down`/`up`). **Incidente registrado**: `DSH_PROJECT` é do Makefile, não do Compose; um `down -v` mal apontado apagou a instância principal e o `/workspace` (dsh-home recuperado do backup, runbook §5.4).
+4. Falta o clique humano no picker de pasta da Web UI (B4) e o G7 (PR + `ci.yml`). Depois: decidir sobre `dsh-always-on` ou esperar a #52.
