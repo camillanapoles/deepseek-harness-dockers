@@ -43,10 +43,11 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 | Agregado | `make verify` completo | **passou** (`rc=0`) |
 | CI | Abrir PR e aguardar `ci.yml` | **pendente** |
 | B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | **pendente** (exige browser) |
-| Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | **pendente**; `XDG_CONFIG_HOME=/tmp/.config` reforça o risco de tmpfs |
+| Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | **feito**: store de `/tmp` trava o profile `web`; profile novo com store no volume sobrevive ao restart (plano §11.3) |
 | Multi-instância | `make multi-smoke` real; conferir que remove só o próprio projeto | **passou**, sem resíduo |
 | Compose JSON | `docker compose ps --format json` (usado em `multi-instance-smoke.sh`) | **confirmado** (Compose v5.8.1) |
-| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | **parcial**: build/up/diagnóstico validados; §3, §4 e §5 pendentes |
+| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | **parcial**: §4 validada e corrigida; §3 (Super Agents em ciclo de vida) e §5 (persistência) pendentes; B4 exige browser |
+| Super Agent | `make superagent-smoke` | **passou** (contrato completo; `crossOriginRejected: true`) |
 | Cross-site 403 | Rodar o `curl` de diagnóstico do runbook §6 | issue upstream #52 |
 
 ### 3.2 Não dependem de Docker (podem ser feitas agora)

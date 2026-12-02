@@ -154,6 +154,13 @@ Regras:
 
 A imagem roda com `read_only: true`. Gravações válidas vão para o volume `dsh-home` (em `/home/node/.dsh`) ou para `/workspace`. `/tmp` é `tmpfs`, e some a cada recriação.
 
+**Medido em 2026-12-02** (imagem base `docker.io/runzhliu/deepseek-harness:0.2.3-alpha.3-r1`, Docker 29.10.1, pnpm 10.15.1):
+
+- O `ENV` fixa **as quatro** XDG em `/tmp`: `XDG_CACHE_HOME=/tmp/.cache`, `XDG_CONFIG_HOME=/tmp/.config`, `XDG_DATA_HOME=/tmp/.local/share`, `XDG_RUNTIME_DIR=/tmp/runtime-node`. A base **não** define `npm_config_store_dir`, então o store cai em `/tmp/.local/share/pnpm/store/v10` — dentro do `tmpfs`.
+- O profile `web` de um volume já inicializado tem `node_modules` **ligado a esse store de `/tmp`**. Passar `-e npm_config_store_dir=/home/node/.dsh/pnpm-store` nesse profile **falha** com `The dependencies at "/home/node/.dsh/profiles/web/node_modules" are currently linked from the store at "/tmp/.local/share/pnpm/store/v10". pnpm now wants to use the store at "/home/node/.dsh/pnpm-store/v10"`.
+- Um profile **novo**, criado já com `-e npm_config_store_dir=/home/node/.dsh/pnpm-store`, instala e **sobrevive ao `docker compose restart`**: `@runzhliu/dsh-browser-desktop 0.1.8` continuou em `dsh plugin --profile probe list` depois do restart, com o container `healthy`.
+- `dsh-market-repair-store` **não existe** na imagem base (só `/usr/local/bin/dsh`).
+
 **[código]** O `Dockerfile` define `DSH_HOME=/home/node/.dsh`. O comando de plugin é `dsh plugin --profile web <argumentos do pnpm>`. **[código]** Ele repassa os argumentos ao `pnpm` dentro do diretório do perfil, e `--profile` é obrigatório.
 
 ### 4.1 Instalar a partir de um commit fixo do Git
@@ -167,6 +174,15 @@ docker compose exec -u node \
 ```
 
 Sempre fixe um SHA, não um branch.
+
+**[medido 2026-12-02]** Esse comando **só funciona em volume novo ou em profile que ainda não tenha `node_modules`**. Num volume já inicializado, o `web` está ligado ao store de `/tmp` e o pnpm recusa a migração (ver o bloco do início da §4). Para um teste real num volume já usado, use um profile separado e defina o store desde a primeira instalação — receita verificada:
+
+```bash
+docker compose exec -u node -e npm_config_store_dir=/home/node/.dsh/pnpm-store \
+  deepseek-harness dsh plugin --profile <novo-profile> add --ignore-scripts <spec>
+docker compose restart deepseek-harness
+docker compose exec -u node deepseek-harness dsh plugin --profile <novo-profile> list
+```
 
 ### 4.2 Instalar a partir de uma pasta do host
 
@@ -187,7 +203,12 @@ docker compose restart deepseek-harness
 docker compose exec -u node deepseek-harness dsh plugin --profile web list
 ```
 
-**[validar]** Esse é o passo que decide se o procedimento funciona. **[código]** A imagem base define `XDG_DATA_HOME=/tmp/.local/share` e não define `npm_config_store_dir`; já a imagem de mercado (`Dockerfile.market`) define `npm_config_store_dir=/home/node/.dsh/pnpm-store`. Hipótese: na imagem base, o store do pnpm cai em `/tmp` (`tmpfs`, `noexec`, some no restart), quebrando o plugin no próximo boot. Por isso o `-e npm_config_store_dir=...` dos exemplos. Confirme com:
+**[medido 2026-12-02]** Esse é o passo que decide se o procedimento funciona, e ele **depende do store**:
+
+- Profile criado com `npm_config_store_dir=/home/node/.dsh/pnpm-store` → o plugin **sobrevive** ao `restart` (verificado com o tarball de `plugins/dsh-browser-desktop`: `list` mostrou `@runzhliu/dsh-browser-desktop 0.1.8` antes e depois; store com 2.4M dentro do volume).
+- Profile `web` de volume já inicializado → fica preso ao store de `/tmp`; o plugin que o próprio volume instalar **desaparece** no próximo boot junto com o `tmpfs`. O que continua em `list` no `web` é o plugin embutido na imagem (`@runzhliu/dsh-browser-desktop link:../../test-plugin`), porque é link para o sistema de arquivos da imagem, não instalação de store.
+
+**[código]** A imagem base define `XDG_DATA_HOME=/tmp/.local/share` e não define `npm_config_store_dir`; já a imagem de mercado (`Dockerfile.market`) define `npm_config_store_dir=/home/node/.dsh/pnpm-store`. Confirme com:
 
 ```bash
 docker compose exec -u node deepseek-harness sh -c 'echo "$npm_config_store_dir"; du -sh /home/node/.dsh/pnpm-store'
@@ -207,6 +228,8 @@ docker compose -f compose.yaml -f compose.market.yaml up -d --no-build
 ```
 
 O reparo relinka as dependências pelo `package.json`, usa `/home/node/.dsh/pnpm-store` e preserva `node_modules` antigo em `/home/node/.dsh/backups/`. **[validar]** Não executado aqui.
+
+**[medido 2026-12-02]** O sintoma de store divergente **também aparece na imagem base** quando se passa `npm_config_store_dir` para um profile já ligado a `/tmp/.local/share/pnpm/store/v10` — lá, porém, não há `dsh-market-repair-store` para reparar. Na base, a saída é profile novo com o store desde a criação, ou aceitar a perda no restart.
 
 ### 4.5 Remover
 

@@ -203,10 +203,28 @@ Stack real: `make up` → container **healthy**; log `container Web relay: 172.1
 - §10.3 (`$(shell)` em outras variáveis do Makefile): **auditado**. Existe exatamente um `$(shell` no `Makefile` — linha 29, a guarda endurecida do F3 (`$(value $(1))`, `'` → `'\''`, sem reexpansão). `IMAGE`, `IMAGE_VERSION`, `NODE_IMAGE` e `PNPM_VERSION` não têm o padrão. (Risco distinto e pré-existente: `$(IMAGE)` não vai entre aspas nas linhas de `docker build`; fora do escopo do F3.)
 - §10.1: F1, G1, G2, G4, G6, F5 e o formato de `ps --format json` — **executados** (tabela acima).
 
-### 11.3 Continua em aberto
+### 11.3 Plugin sob `read_only` + persistência do store (runbook §4) — **executado**
+
+Teste real na instância `deepseek-harness-dockers-cnmfs-dev-deepseek-harness-1`, usando o tarball `runzhliu-dsh-browser-desktop-0.1.8.tgz` de `plugins/dsh-browser-desktop`:
+
+| Passo | Resultado |
+|---|---|
+| `docker compose cp` do `.tgz` para `/home/node/.dsh/` | ok; dono `node:node` (não precisa de `chown`; `USER node` confirmado) |
+| `dsh plugin --profile web add --ignore-scripts …` com `-e npm_config_store_dir=/home/node/.dsh/pnpm-store` | **falhou**: `The dependencies at "/home/node/.dsh/profiles/web/node_modules" are currently linked from the store at "/tmp/.local/share/pnpm/store/v10". pnpm now wants to use the store at "/home/node/.dsh/pnpm-store/v10"` |
+| profile **novo** (`probe`) criado já com o store no volume | **instalou**: `Packages: +4 … Done in 2.3s using pnpm v10.15.1`; `list` → `@runzhliu/dsh-browser-desktop 0.1.8` |
+| `docker compose restart` + `list` | **sobreviveu**: `@runzhliu/dsh-browser-desktop 0.1.8` ainda listado; container `healthy`; store com 2.4M em `/home/node/.dsh/pnpm-store` |
+| profile `web` após restart | mantém só `@runzhliu/dsh-browser-desktop link:../../test-plugin` (plugin embutido na imagem, não instalado no store) |
+
+**Conclusão:** a hipótese da §4.3 estava **correta** e agora está medida. A receita `-e npm_config_store_dir=…` do runbook **não funciona em volume já inicializado** (o `web` está ligado ao store de `/tmp`); funciona para profile novo. O erro de store divergente — que a §4.4 atribuía só à variante market — **também ocorre na imagem base**, e lá sem `dsh-market-repair-store` (confirmado ausente; só existe `/usr/local/bin/dsh`). Runbook §4.1–§4.4 corrigido com a receita verificada.
+
+### 11.4 Super Agent (`make superagent-smoke`) — **passou**
+
+Contrato devolvido pela imagem `0.2.3-alpha.3-r1-superagent.1`: `superagent 0.1.0`, `gh 2.103.3`, `uid 1000`, `authenticatedWeb: true`, `publishedLoopbackPort: true`, `crossOriginRejected: true`, `initiallyPaused: true`, `sourcesOff: true`, `persistedSettings: true`, `existingProfilePreserved: true`, `modelRequestsMade: false`, `repositoryConnected: false`. Dois pontos relevantes: `publishedLoopbackPort: true` confirma que o relay é o que publica `127.0.0.1:3080` (A4 segue corretamente rejeitado), e `crossOriginRejected: true` mostra que o smoke **espera** a rejeição cross-origin como contrato — a #52 é comportamento do DSH 0.2.3, não regressão desta imagem. `modelRequestsMade: false` = nenhuma chamada de modelo no teste.
+
+### 11.5 Continua em aberto
 
 - **B4**: seletor da Web UI partindo de `/workspace` e navegando subpastas — exige browser; não executado.
-- **Plugin sob `read_only`** (runbook §4), incluindo `restart` e `dsh plugin --profile web list`. O achado `XDG_CONFIG_HOME=/tmp/.config` (tmpfs) **reforça** a hipótese de perda de config de plugin no reinício.
+- **`make superagent-up`/`down`/`ps` com `SA_INSTANCE`** (F3 em runtime): só o smoke rodou; os alvos de ciclo de vida seguem sem execução.
 - **G7**: abrir PR e aguardar `ci.yml`.
 - **`shellcheck` ausente** no host: a lint de scripts não foi executada.
 - Blocos do runbook que exigem browser ou reboot real seguem `[validar]`.
