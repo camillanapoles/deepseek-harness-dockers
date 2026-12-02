@@ -4,8 +4,8 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 
 ## 1. Estado
 
-- Branch: `arena/46a8b9f3-deepseek-harness-dockers` (base `769fdeac`). Árvore limpa, sincronizada com o origin.
-- Último commit: `b81cf02`.
+- Branch de trabalho: `cnmfs-dev` no worktree `/home/cnmfs/deepseek-harness-dockers-cnmfs-dev` (base `f734158`; PR #2 do `arena/46a8b9f3-deepseek-harness-dockers` já mesclado). O repo principal `/home/cnmfs/deepseek-harness-dockers` fica em `main` (`769fdea`).
+- **2026-12-02:** G1, G2, G3, G4, G5, G6 e F5 executados com sucesso no Pop!_OS 24; issue #52 reproduzida e delimitada. Tabela em `docs/analysis/plano-final-implementacao.md` §11.
 - Commits desta trilha, em ordem:
 
 | Commit | Conteúdo |
@@ -31,26 +31,28 @@ Documento para retomar o trabalho sem reler o histórico. Fonte completa: `docs/
 
 ## 3. Pendências, por bloqueio
 
-### 3.1 Exigem Docker, `helm` ou Pop!_OS (não executadas)
+### 3.1 Exigem Docker, `helm` ou Pop!_OS
+
+**Status 2026-12-02:** F1, G1, G2, G4, G6, F5 e o formato `ps --format json` executados e passando (plano §11).
 
 | Item | O que fazer | Gate |
 |---|---|---|
-| F1 | `make build`; confirmar se `xdg-user-dirs` existe na imagem | G1 |
-| Smoke | `make smoke` | G2 |
-| Render | `make compose-check` e `make helm-check` (precisa de `helm`) | G4 |
-| Agregado | `make verify` completo | G6 |
-| CI | Abrir PR e aguardar `ci.yml` | G7 |
-| B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | B4 |
-| Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | runbook §4 |
-| Multi-instância | `make multi-smoke` real; conferir que remove só o próprio projeto | F5 |
-| Compose JSON | Confirmar o formato de `docker compose ps --format json` (usado em `multi-instance-smoke.sh`) | F5 |
-| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | critério (ii) |
+| F1 | `make build`; confirmar se `xdg-user-dirs` existe na imagem | **feito**: `HOME=/workspace`, `XDG_CONFIG_HOME=/tmp/.config`, `xdg-user-dir` ausente |
+| Smoke | `make smoke` | **passou** |
+| Render | `make compose-check` e `make helm-check` | **passaram** |
+| Agregado | `make verify` completo | **passou** (`rc=0`) |
+| CI | Abrir PR e aguardar `ci.yml` | **pendente** |
+| B4 | Abrir o seletor da Web UI: começa em `/workspace` e navega por subpastas | **pendente** (exige browser) |
+| Plugin sob `read_only` | Instalar, `docker compose restart`, `dsh plugin --profile web list` | **pendente**; `XDG_CONFIG_HOME=/tmp/.config` reforça o risco de tmpfs |
+| Multi-instância | `make multi-smoke` real; conferir que remove só o próprio projeto | **passou**, sem resíduo |
+| Compose JSON | `docker compose ps --format json` (usado em `multi-instance-smoke.sh`) | **confirmado** (Compose v5.8.1) |
+| Runbook | Executar cada bloco de comando ao menos uma vez; só então tirar o status de rascunho | **parcial**: build/up/diagnóstico validados; §3, §4 e §5 pendentes |
 | Cross-site 403 | Rodar o `curl` de diagnóstico do runbook §6 | issue upstream #52 |
 
 ### 3.2 Não dependem de Docker (podem ser feitas agora)
 
-- Auditar `IMAGE`, `IMAGE_VERSION` e demais variáveis do Makefile quanto ao padrão `$(shell)`.
-- Decidir sobre o sintoma 403 cross-site (issue upstream #52). Não há workaround suportado no repo. O plugin `dsh-always-on` foi citado pelo upstream, mas não foi avaliado.
+- Auditar `IMAGE`, `IMAGE_VERSION` e demais variáveis do Makefile quanto ao padrão `$(shell)`. → **feito**: o único `$(shell` é a linha 29 (guarda do F3); as demais não têm o padrão.
+- Decidir sobre o sintoma 403 cross-site (issue upstream #52). Não há workaround suportado no repo. O plugin `dsh-always-on` foi citado pelo upstream, mas não foi avaliado. → **delimitado**: só atinge navegação cross-site sem credencial; `?token=` responde 303. Segue sem workaround; a decisão aberta é adotar `dsh-always-on` ou esperar o upstream.
 
 ## 4. Como validar sem Docker
 
@@ -75,7 +77,7 @@ Esperado hoje: `version-check`, `dockerhub-check`, `plugin-check`, `ui-check` = 
 
 ## 6. Próximo passo recomendado
 
-1. No Pop!_OS: `make build`, `make smoke`, `make verify`. Registrar a saída.
-2. Rodar `make multi-smoke`. Registrar a saída e confirmar a limpeza.
-3. Executar os blocos do runbook e registrar quais falharam.
-4. Só então decidir sobre o status de rascunho e sobre a issue #52.
+1. ~~No Pop!_OS: `make build`, `make smoke`, `make verify`.~~ **feito em 2026-12-02**, tudo passando.
+2. ~~Rodar `make multi-smoke`.~~ **feito**: PASS, sem resíduo.
+3. Executar os blocos do runbook que ainda exigem browser/reboot (§3 Super Agents, §4 plugins `read_only`, §5 persistência) e registrar o que falhar.
+4. Só então decidir sobre o status de rascunho e sobre a #52 (`dsh-always-on` ou esperar upstream).

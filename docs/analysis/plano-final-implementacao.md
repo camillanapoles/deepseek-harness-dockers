@@ -4,7 +4,7 @@ Consolidação do plano `auditoria-…(2).md` (§15–21), validado contra o rep
 
 **Escopo:** multi-projetos e super-agentes em Docker no Pop!_OS 24. Não é Termux, Android nem `cdocker`. Não se portam pins `alpha.2` do sem S.
 
-**Honestidade de execução:** este ambiente não tem Docker, `helm` nem `shellcheck`. Tudo que depende de build, runtime ou render foi **escrito, mas não executado**. Essas validações estão marcadas abaixo como *não executadas* e devem rodar no Pop!_OS.
+**Honestidade de execução:** a redação original deste plano foi feita em ambiente sem Docker, `helm` nem `shellcheck`; tudo que dependia de build, runtime ou render foi escrito e não executado. **Atualização 2026-12-02:** a §11 registra a execução no Pop!_OS 24 (Docker 29.10.1, Compose v5.8.1, helm 3.x). Onde a §11 contradiz as tabelas das §2, §3.1 e §10, **vale a §11**.
 
 ---
 
@@ -165,4 +165,48 @@ Origem indicada entre colchetes: `[repo]` = verificado no repositório; `[hub]` 
 - Issue #36 (`[upstream]`, Quick start falha): **resolvida upstream** pelo pin `0.1.7-alpha.1-r1`. Este repo já parte do pin atual; não há ação.
 
 ### 10.5 Documentação
-- O runbook `docs/OPERATIONS.pt-BR.md` continua como **rascunho**. Só sai desse status quando cada bloco de comando for executado ao menos uma vez no Pop!_OS (critério (ii) do F4).
+- O runbook `docs/OPERATIONS.pt-BR.md` continua como **rascunho**. Só sai desse status quando cada bloco de comando for executado ao menos uma vez no Pop!_OS (critério (ii) do F4). Em 2026-12-02 foram executados os blocos de `make build`/`smoke`/`verify`, `make up` e o diagnóstico da §6; §3, §4 e §5 seguem sem execução.
+
+## 11. Execução no Pop!_OS 24 (2026-12-02)
+
+Ambiente: Docker **29.10.1**, Compose **v5.8.1**, **helm 3.x** (`/usr/local/bin/helm`), Node v26 no host, `curl`; **`shellcheck` ausente**. Worktree `deepseek-harness-dockers-cnmfs-dev`, branch `cnmfs-dev` (base `f734158`).
+
+| Gate | Comando | Resultado |
+|---|---|---|
+| G1 build | `make build` | **passou** (exit 0; camadas em cache). Retagueia `docker.io/runzhliu/deepseek-harness:0.2.3-alpha.3-r1` **localmente** (id `d00b39e2ddfa`) — sobrescreve a tag do remoto. |
+| G2 smoke | `make smoke` | **passou** (exit 0) |
+| G3 contrato | `make version-check` | **passou**: `versions are consistent: image=0.2.3-alpha.3-r1 dsh=0.2.3-alpha.3 pnpm=10.15.1 market=1.66.9 …` |
+| G4 render | `make compose-check` + `make helm-check` | **passou**: 3 renders (`compose.yaml`; `+compose.lan.yaml`; `+compose.market.yaml+compose.lan.yaml`) e `1 chart(s) linted, 0 chart(s) failed` + 2 `helm template` |
+| G5 plugin | `make plugin-check` | **passou** (`sh -n` da entrypoint + `npm pack --dry-run`) |
+| G6 agregado | `make verify` | **passou** (`rc=0`), incluindo `dockerhub-check`, `version-check`, `ui-check` e `dsh-web-relay.test.cjs` 5/5 |
+| G7 CI | — | **pendente**: sem PR aberto |
+| F5 real | `make multi-smoke` | **passou**: `multi-smoke: PASS (two isolated instances, distinct tokens, 401 without token)`; nenhum container/volume `dsh-smoke-*` sobrou. Confirma também `docker compose ps --format json` no Compose v5.8.1. |
+| F1 contraprova | `docker run … --entrypoint sh` | `HOME=/workspace` (**confirma que a tese `HOME=/home/node` do anexo (2) era errada**). `XDG_CONFIG_HOME=/tmp/.config`, com `/tmp` em `tmpfs`. `xdg-user-dir` e `xdg-user-dirs-update` **ausentes** da imagem. |
+
+Stack real: `make up` → container **healthy**; log `container Web relay: 172.16.144.2:3080 -> 127.0.0.1:3080`; `http://127.0.0.1:6080/vnc.html` → **200**; `http://127.0.0.1:3080/` sem token → **401**.
+
+### 11.1 Issue #52 (403 cross-site): reproduzida e delimitada
+
+`GET http://127.0.0.1:3080/` no mesmo host:
+
+| Requisição | Status |
+|---|---|
+| sem token, sem header | 401 |
+| sem token, `Sec-Fetch-Site: same-origin` | 401 |
+| sem token, `Sec-Fetch-Site: cross-site` + `Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest: document` + UA de browser | **403** |
+| **com token válido** (`?token=…`, 43 caracteres), inclusive com `cross-site` | **303** |
+
+**Achado novo, não coberto pela §10.2:** o bloqueio atinge só a navegação **cross-site sem credencial**. A URL com `?token=` responde 303 mesmo com `Sec-Fetch-Site: cross-site`, então o sintoma "container no ar, mas inacessível" é falta de token ou origem diferente — não a #52 em si — exceto nos casos de PWA, link externo e retorno OIDC, onde a primeira navegação não carrega token. Continua **sem workaround suportado no repo**; `dsh-always-on` segue não avaliado.
+
+### 11.2 Pendências fechadas nesta rodada
+
+- §10.3 (`$(shell)` em outras variáveis do Makefile): **auditado**. Existe exatamente um `$(shell` no `Makefile` — linha 29, a guarda endurecida do F3 (`$(value $(1))`, `'` → `'\''`, sem reexpansão). `IMAGE`, `IMAGE_VERSION`, `NODE_IMAGE` e `PNPM_VERSION` não têm o padrão. (Risco distinto e pré-existente: `$(IMAGE)` não vai entre aspas nas linhas de `docker build`; fora do escopo do F3.)
+- §10.1: F1, G1, G2, G4, G6, F5 e o formato de `ps --format json` — **executados** (tabela acima).
+
+### 11.3 Continua em aberto
+
+- **B4**: seletor da Web UI partindo de `/workspace` e navegando subpastas — exige browser; não executado.
+- **Plugin sob `read_only`** (runbook §4), incluindo `restart` e `dsh plugin --profile web list`. O achado `XDG_CONFIG_HOME=/tmp/.config` (tmpfs) **reforça** a hipótese de perda de config de plugin no reinício.
+- **G7**: abrir PR e aguardar `ci.yml`.
+- **`shellcheck` ausente** no host: a lint de scripts não foi executada.
+- Blocos do runbook que exigem browser ou reboot real seguem `[validar]`.

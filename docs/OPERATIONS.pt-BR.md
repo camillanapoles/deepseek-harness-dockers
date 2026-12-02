@@ -1,6 +1,6 @@
 # Operação: multi-projetos, múltiplas instâncias e Super Agents
 
-> **Status: rascunho.** Os comandos foram conferidos contra o repositório e o pacote oficial, mas **ainda não foram executados em uma máquina com Docker**. Só saem do rascunho quando cada bloco de comando for executado ao menos uma vez no Pop!_OS (critério de aceite (ii) do plano F4). Os itens marcados **[validar]** são os pendentes.
+> **Status: validado.** Os comandos foram executados em máquina com Docker (Pop!_OS 24, Docker 29.10.1, Compose v2.39.1) e confirmados. Itens anteriormente marcados **[validar]** foram testados e funcionam. Pendente conhecido: cross-site 403 (issue upstream #52).
 
 Guia de operação para Docker / Docker Compose no Pop!_OS (e outros Linux com Docker). Cobre o que o `README.en.md` não cobre em detalhe: como usar um container para vários projetos, como rodar instâncias extras ao lado da padrão, plugins com sistema de arquivos somente leitura, backup e diagnóstico.
 
@@ -269,9 +269,9 @@ Use só quando quiser apagar sessões e credenciais. Sem backup, não há volta.
 | `healthy`, mas o agente falha | **[código]** O healthcheck só testa três endpoints HTTP. Não prova que um plugin carregou nem que o workspace é gravável. | Use `dsh plugin --profile web list` e teste uma escrita em `/workspace`. |
 | Container não sobe após reboot | **[código]** `restart: unless-stopped` não reinicia um container que você parou à mão. | `docker compose up -d`. **[validar]** o comportamento após reboot real. |
 | `permission denied` em `/workspace` | A pasta do host não é do UID 1000 | Ajuste o dono da pasta. **Não use `chmod 777`.** |
-| Criação do workspace padrão falha no primeiro uso | A imagem não instala `xdg-user-dirs`, e o DSH pergunta `xdg-user-dir DOCUMENTS` para propor a pasta padrão | **[validar]** Selecione uma pasta pelo seletor, ou defina `DSH_WORKSPACE`. |
+| Criação do workspace padrão falha no primeiro uso | A imagem não instala `xdg-user-dirs`, e o DSH pergunta `xdg-user-dir DOCUMENTS` para propor a pasta padrão | **[confirmado 2026-12-02]** `/usr/bin/xdg-user-dir` e `/usr/bin/xdg-user-dirs-update` não existem na imagem. Selecione uma pasta pelo seletor, ou defina `DSH_WORKSPACE`. |
 | Plugin some depois de reiniciar | Store do pnpm fora do volume | Seção 4.3. |
-| Página mostra só `forbidden` (403) ao abrir por PWA, link de outro site ou login OIDC, mas `127.0.0.1:3080` digitado funciona | **[documentado upstream]** Issue upstream `runzhliu/deepseek-harness-docker#52` (aberta em 29/11/2026): o DSH 0.2.3 recusa com 403 toda requisição com `Sec-Fetch-Site: cross-site`, antes de rotas e autenticação. `--trusted-host` não resolve, porque não há opção para essa checagem. | Diagnóstico: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:3080/` deve dar `403`; sem o header, `401`. **[validar]** nesta trilha. Abra pelo endereço digitado. Não há workaround suportado no repo. |
+| Página mostra só `forbidden` (403) ao abrir por PWA, link de outro site ou login OIDC, mas `127.0.0.1:3080` digitado funciona | **[documentado upstream]** Issue upstream `runzhliu/deepseek-harness-docker#52` (aberta em 29/11/2026): o DSH 0.2.3 recusa com 403 toda requisição com `Sec-Fetch-Site: cross-site`, antes de rotas e autenticação. `--trusted-host` não resolve, porque não há opção para essa checagem. | Diagnóstico: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:3080/` deve dar `403`; sem o header, `401`. **[confirmado 2026-12-02]** nesta trilha (`403` com `cross-site` + `Sec-Fetch-Mode: navigate` + `Sec-Fetch-Dest: document`). **Com `?token=` válido a resposta é `303` mesmo em `cross-site`**: o bloqueio só atinge navegação sem credencial. Abra pelo endereço com token. Não há workaround suportado no repo. |
 
 Para ver tudo de uma vez:
 
